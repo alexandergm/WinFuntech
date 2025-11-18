@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windows Desktop Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1e5799 0%, #207cca 51%, #2989d8 100%);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .desktop {
+            flex: 1;
+            position: relative;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect fill="%230078D7" width="100" height="100"/><path fill="%23005A9E" d="M0 0L100 100Z"/></svg>') center/cover;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .icon {
+            width: 70px;
+            text-align: center;
+            margin: 10px;
+            cursor: pointer;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.7);
+            transition: transform 0.2s;
+        }
+
+        .icon:hover {
+            transform: scale(1.1);
+        }
+
+        .icon img {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 5px;
+            filter: drop-shadow(2px 2px 2px rgba(0, 0, 0, 0.5));
+        }
+
+        .window {
+            position: absolute;
+            background-color: #f0f0f0;
+            border: 1px solid #0078D7;
+            border-radius: 5px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            min-width: 300px;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: transform 0.3s, opacity 0.3s;
+        }
+
+        .window.maximized {
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            height: calc(100% - 40px) !important;
+        }
+
+        .window.minimized {
+            transform: scale(0);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .window-header {
+            background: linear-gradient(to bottom, #0078D7, #005A9E);
+            color: white;
+            padding: 8px 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: move;
+            user-select: none;
+        }
+
+        .window-title {
+            font-weight: bold;
+        }
+
+        .window-controls {
+            display: flex;
+        }
+
+        .window-control {
+            width: 30px;
+            height: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            margin-left: 5px;
+            border-radius: 3px;
+        }
+
+        .window-control:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .window-content {
+            flex: 1;
+            padding: 10px;
+            overflow: auto;
+            background-color: white;
+        }
+
+        .taskbar {
+            height: 40px;
+            background-color: #1a1a1a;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            border-top: 1px solid #0078D7;
+        }
+
+        .start-button {
+            background: linear-gradient(to bottom, #4CAF50, #2E7D32);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        .taskbar-items {
+            flex: 1;
+            display: flex;
+            align-items: center;
+        }
+
+        .taskbar-item {
+            background-color: #333;
+            color: white;
+            padding: 5px 10px;
+            margin-right: 5px;
+            border-radius: 3px;
+            cursor: pointer;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .taskbar-item.active {
+            background-color: #0078D7;
+        }
+
+        .clock {
+            color: white;
+            padding: 5px 10px;
+        }
+
+        /* Text Editor Styles */
+        .text-editor textarea {
+            width: 100%;
+            height: 100%;
+            border: none;
+            resize: none;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* File Explorer Styles */
+        .file-explorer .files {
+            display: flex;
+            flex-wrap: wrap;
+        }
+
+        .file-explorer .file {
+            width: 80px;
+            text-align: center;
+            margin: 10px;
+            cursor: pointer;
+        }
+
+        .file-explorer .file img {
+            width: 48px;
+            height: 48px;
+        }
+
+        /* Folder Styles */
+        .folder .files {
+            display: flex;
+            flex-wrap: wrap;
+        }
+
+        .folder .file {
+            width: 80px;
+            text-align: center;
+            margin: 10px;
+            cursor: pointer;
+        }
+
+        .folder .file img {
+            width: 48px;
+            height: 48px;
+        }
+
+        /* Tic-Tac-Toe Game Styles */
+        .tic-tac-toe {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tic-tac-toe .board {
+            display: grid;
+            grid-template-columns: repeat(3, 60px);
+            grid-template-rows: repeat(3, 60px);
+            gap: 5px;
+            margin: 10px 0;
+        }
+
+        .tic-tac-toe .cell {
+            width: 60px;
+            height: 60px;
+            background-color: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            border: 1px solid #ccc;
+        }
+
+        .tic-tac-toe .cell:hover {
+            background-color: #d0d0d0;
+        }
+
+        .tic-tac-toe .status {
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        .tic-tac-toe .reset {
+            padding: 5px 15px;
+            background-color: #0078D7;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        /* Normal Window Styles */
+        .normal-window p {
+            margin-bottom: 10px;
+        }
+
+        .resize-handle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #0078D7;
+            bottom: 0;
+            right: 0;
+            cursor: nwse-resize;
+        }
+    </style>
+</head>
+<body>
+    <div class="desktop" id="desktop">
+        <!-- Desktop Icons -->
+        <div class="icon" data-app="text-editor">
+            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjZmZmIiBkPSJNNDQ4IDQ4SDE2QzcuMiA0OCAwIDU1LjIgMCA2NHYzODRjMCA4LjggNy4yIDE2IDE2IDE2aDQ4MGM4LjggMCAxNi03LjIgMTYtMTZWOTZjMC0xNy43LTE0LjMtMzItMzItMzJ6TTY0IDQxNlY5NmgzODR2MzIwSDY0eiIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xMjggMTI4aDI1NnYzMkgxMjh6TTEyOCAyMjRoMTI4djMySDEyOHpNMTI4IDMyMGgxOTJ2MzJIMTI4eiIvPjwvc3ZnPg==" alt="Text Editor">
+            <div>Text Editor</div>
+        </div>
+        <div class="icon" data-app="file-explorer">
+            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjZmZmIiBkPSJNNDY0IDEyOEgyNzJ2LTY0YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4aC02NGMtMjYuNSAwLTQ4IDIxLjUtNDggNDh2NjRINDhjLTI2LjUgMC00OCAyMS41LTQ4IDQ4djI1NmMwIDI2LjUgMjEuNSA0OCA0OCA0OGg0MTZjMjYuNSAwIDQ4LTIxLjUgNDgtNDhWMTc2YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4ek0xNzIgMTEyaDY0djY0aC02NHYtNjR6TTQ0OCA0MzJINDhWMTc2aDQxNnYyNTZ6Ii8+PC9zdmc+" alt="File Explorer">
+            <div>File Explorer</div>
+        </div>
+        <div class="icon" data-app="folder">
+            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjZmZmIiBkPSJNNDY0IDEyOEgyNzJ2LTY0YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4aC02NGMtMjYuNSAwLTQ4IDIxLjUtNDggNDh2NjRINDhjLTI2LjUgMC00OCAyMS41LTQ4IDQ4djI1NmMwIDI2LjUgMjEuNSA0OCA0OCA0OGg0MTZjMjYuNSAwIDQ4LTIxLjUgNDgtNDhWMTc2YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4eiIvPjwvc3ZnPg==" alt="Folder">
+            <div>Folder</div>
+        </div>
+        <div class="icon" data-app="tic-tac-toe">
+            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjZmZmIiBkPSJNNDQ4IDBINjRDMjguNyAwIDAgMjguNyAwIDY0djM4NGMwIDM1LjMgMjguNyA2NCA2NCA2NGgzODRjMzUuMyAwIDY0LTI4LjcgNjQtNjRWNjRjMC0zNS4zLTI4LjctNjQtNjQtNjR6TTIyNCAyNTZINTZWMTA0aDE2OHYxNTJ6bTAgMjAwSDU2VjMwNGgxNjh2MTUyem0yMDAgMEgyNTZWMzA0aDE2OHYxNTJ6bTAtMjAwSDI1NlYxMDRoMTY4djE1MnoiLz48L3N2Zz4=" alt="Tic-Tac-Toe">
+            <div>Tic-Tac-Toe</div>
+        </div>
+        <div class="icon" data-app="normal-window">
+            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjZmZmIiBkPSJNNDQ4IDQ4SDE2QzcuMiA0OCAwIDU1LjIgMCA2NHYzODRjMCA4LjggNy4yIDE2IDE2IDE2aDQ4MGM4LjggMCAxNi03LjIgMTYtMTZWOTZjMC0xNy43LTE0LjMtMzItMzItMzJ6TTY0IDQxNlY5NmgzODR2MzIwSDY0eiIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xMjggMTI4aDI1NnYzMkgxMjh6TTEyOCAyMjRoMTI4djMySDEyOHpNMTI4IDMyMGgxOTJ2MzJIMTI4eiIvPjwvc3ZnPg==" alt="Normal Window">
+            <div>Normal Window</div>
+        </div>
+    </div>
+
+    <div class="taskbar">
+        <div class="start-button">Start</div>
+        <div class="taskbar-items" id="taskbar-items"></div>
+        <div class="clock" id="clock">12:00</div>
+    </div>
+
+    <script>
+        // Window management object
+        const windowManager = {
+            windows: [],
+            zIndex: 100,
+            activeWindow: null,
+            
+            // Create a new window
+            createWindow: function(type, title, content) {
+                const id = 'window-' + Date.now();
+                const windowElement = document.createElement('div');
+                windowElement.className = 'window';
+                windowElement.id = id;
+                windowElement.style.zIndex = this.zIndex++;
+                windowElement.style.top = (Math.random() * 100 + 50) + 'px';
+                windowElement.style.left = (Math.random() * 100 + 50) + 'px';
+                windowElement.style.width = '400px';
+                windowElement.style.height = '300px';
+                
+                // Window header
+                const header = document.createElement('div');
+                header.className = 'window-header';
+                header.innerHTML = `
+                    <div class="window-title">${title}</div>
+                    <div class="window-controls">
+                        <div class="window-control minimize">−</div>
+                        <div class="window-control maximize">□</div>
+                        <div class="window-control close">×</div>
+                    </div>
+                `;
+                
+                // Window content
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'window-content';
+                contentDiv.innerHTML = content;
+                
+                // Resize handle
+                const resizeHandle = document.createElement('div');
+                resizeHandle.className = 'resize-handle';
+                
+                windowElement.appendChild(header);
+                windowElement.appendChild(contentDiv);
+                windowElement.appendChild(resizeHandle);
+                
+                document.getElementById('desktop').appendChild(windowElement);
+                
+                // Add to windows array
+                const windowObj = {
+                    id: id,
+                    element: windowElement,
+                    title: title,
+                    type: type,
+                    minimized: false,
+                    maximized: false
+                };
+                
+                this.windows.push(windowObj);
+                this.addToTaskbar(windowObj);
+                this.activateWindow(windowObj);
+                this.makeDraggable(windowElement, header);
+                this.addWindowControls(windowElement, windowObj);
+                this.makeResizable(windowElement, resizeHandle);
+                
+                return windowObj;
+            },
+            
+            // Add window to taskbar
+            addToTaskbar: function(windowObj) {
+                const taskbarItems = document.getElementById('taskbar-items');
+                const taskbarItem = document.createElement('div');
+                taskbarItem.className = 'taskbar-item';
+                taskbarItem.textContent = windowObj.title;
+                taskbarItem.dataset.windowId = windowObj.id;
+                
+                taskbarItem.addEventListener('click', () => {
+                    if (windowObj.minimized) {
+                        this.restoreWindow(windowObj);
+                    } else {
+                        this.activateWindow(windowObj);
+                    }
+                });
+                
+                taskbarItems.appendChild(taskbarItem);
+            },
+            
+            // Activate window
+            activateWindow: function(windowObj) {
+                // Reset active state for all windows
+                this.windows.forEach(win => {
+                    win.element.style.zIndex = 100;
+                    document.querySelector(`.taskbar-item[data-window-id="${win.id}"]`).classList.remove('active');
+                });
+                
+                // Set active window
+                windowObj.element.style.zIndex = this.zIndex++;
+                this.activeWindow = windowObj;
+                
+                // Update taskbar
+                document.querySelector(`.taskbar-item[data-window-id="${windowObj.id}"]`).classList.add('active');
+                
+                // Restore window if minimized
+                if (windowObj.minimized) {
+                    this.restoreWindow(windowObj);
+                }
+            },
+            
+            // Minimize window
+            minimizeWindow: function(windowObj) {
+                windowObj.element.classList.add('minimized');
+                windowObj.minimized = true;
+                document.querySelector(`.taskbar-item[data-window-id="${windowObj.id}"]`).classList.remove('active');
+            },
+            
+            // Restore window
+            restoreWindow: function(windowObj) {
+                windowObj.element.classList.remove('minimized');
+                windowObj.minimized = false;
+                this.activateWindow(windowObj);
+            },
+            
+            // Maximize window
+            maximizeWindow: function(windowObj) {
+                if (windowObj.maximized) {
+                    windowObj.element.classList.remove('maximized');
+                    windowObj.maximized = false;
+                } else {
+                    windowObj.element.classList.add('maximized');
+                    windowObj.maximized = true;
+                }
+            },
+            
+            // Close window
+            closeWindow: function(windowObj) {
+                const index = this.windows.indexOf(windowObj);
+                if (index > -1) {
+                    this.windows.splice(index, 1);
+                }
+                
+                windowObj.element.remove();
+                document.querySelector(`.taskbar-item[data-window-id="${windowObj.id}"]`).remove();
+                
+                if (this.activeWindow === windowObj) {
+                    this.activeWindow = this.windows.length > 0 ? this.windows[this.windows.length - 1] : null;
+                    if (this.activeWindow) {
+                        this.activateWindow(this.activeWindow);
+                    }
+                }
+            },
+            
+            // Make window draggable
+            makeDraggable: function(element, handle) {
+                let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+                
+                handle.onmousedown = dragMouseDown;
+                
+                function dragMouseDown(e) {
+                    e.preventDefault();
+                    pos3 = e.clientX;
+                    pos4 = e.clientY;
+                    document.onmouseup = closeDragElement;
+                    document.onmousemove = elementDrag;
+                }
+                
+                function elementDrag(e) {
+                    e.preventDefault();
+                    pos1 = pos3 - e.clientX;
+                    pos2 = pos4 - e.clientY;
+                    pos3 = e.clientX;
+                    pos4 = e.clientY;
+                    
+                    element.style.top = (element.offsetTop - pos2) + "px";
+                    element.style.left = (element.offsetLeft - pos1) + "px";
+                }
+                
+                function closeDragElement() {
+                    document.onmouseup = null;
+                    document.onmousemove = null;
+                }
+            },
+            
+            // Add window control handlers
+            addWindowControls: function(element, windowObj) {
+                const minimizeBtn = element.querySelector('.minimize');
+                const maximizeBtn = element.querySelector('.maximize');
+                const closeBtn = element.querySelector('.close');
+                
+                minimizeBtn.addEventListener('click', () => {
+                    this.minimizeWindow(windowObj);
+                });
+                
+                maximizeBtn.addEventListener('click', () => {
+                    this.maximizeWindow(windowObj);
+                });
+                
+                closeBtn.addEventListener('click', () => {
+                    this.closeWindow(windowObj);
+                });
+                
+                // Activate window on click
+                element.addEventListener('mousedown', () => {
+                    this.activateWindow(windowObj);
+                });
+            },
+            
+            // Make window resizable
+            makeResizable: function(element, handle) {
+                let startX, startY, startWidth, startHeight;
+                
+                handle.addEventListener('mousedown', initResize);
+                
+                function initResize(e) {
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    startWidth = parseInt(document.defaultView.getComputedStyle(element).width, 10);
+                    startHeight = parseInt(document.defaultView.getComputedStyle(element).height, 10);
+                    document.documentElement.addEventListener('mousemove', resize);
+                    document.documentElement.addEventListener('mouseup', stopResize);
+                }
+                
+                function resize(e) {
+                    element.style.width = (startWidth + e.clientX - startX) + 'px';
+                    element.style.height = (startHeight + e.clientY - startY) + 'px';
+                }
+                
+                function stopResize() {
+                    document.documentElement.removeEventListener('mousemove', resize);
+                    document.documentElement.removeEventListener('mouseup', stopResize);
+                }
+            }
+        };
+
+        // Content for different window types
+        const appContents = {
+            'text-editor': `
+                <div class="text-editor">
+                    <textarea placeholder="Enter your text here...">This is a text editor. You can type and edit text.</textarea>
+                </div>
+            `,
+            'file-explorer': `
+                <div class="file-explorer">
+                    <h3>File Explorer</h3>
+                    <div class="files">
+                        <div class="file">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjMDA3OGQ3IiBkPSJNNDY0IDEyOEgyNzJ2LTY0YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4aC02NGMtMjYuNSAwLTQ4IDIxLjUtNDggNDh2NjRINDhjLTI2LjUgMC00OCAyMS41LTQ4IDQ4djI1NmMwIDI2LjUgMjEuNSA0OCA0OCA0OGg0MTZjMjYuNSAwIDQ4LTIxLjUgNDgtNDhWMTc2YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4eiIvPjwvc3ZnPg==" alt="Folder">
+                            <div>Documents</div>
+                        </div>
+                        <div class="file">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjMDA3OGQ3IiBkPSJNNDY0IDEyOEgyNzJ2LTY0YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4aC02NGMtMjYuNSAwLTQ4IDIxLjUtNDggNDh2NjRINDhjLTI2LjUgMC00OCAyMS41LTQ4IDQ4djI1NmMwIDI2LjUgMjEuNSA0OCA0OCA0OGg0MTZjMjYuNSAwIDQ4LTIxLjUgNDgtNDhWMTc2YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4eiIvPjwvc3ZnPg==" alt="Folder">
+                            <div>Pictures</div>
+                        </div>
+                        <div class="file">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjMDA3OGQ3IiBkPSJNNDY0IDEyOEgyNzJ2LTY0YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4aC02NGMtMjYuNSAwLTQ4IDI1LjUtNDggNDh2NjRINDhjLTI2LjUgMC00OCAyMS41LTQ4IDQ4djI1NmMwIDI2LjUgMjEuNSA0OCA0OCA0OGg0MTZjMjYuNSAwIDQ4LTIxLjUgNDgtNDhWMTc2YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4eiIvPjwvc3ZnPg==" alt="Folder">
+                            <div>Music</div>
+                        </div>
+                        <div class="file">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjMDA3OGQ3IiBkPSJNNDY0IDEyOEgyNzJ2LTY0YzAtMjYuNS0yMS41LTQ4LTQ4LTQ4aC02NGMtMjYuNSAwLTQ4IDIxLjUtNDggNDh2NjRINDhjLTI2LjUgMC00OCAyMS41LTQ4IDQ4djI1NmMwIDI2LjUgMjEuNSA0OCA0OCA0OGg0MTZjMjYuNSAwIDQ4LTIxLjUgNDgtNDhWMTc2YzAtMjYuNS0yMS41LTQ8LTQ4LTQ4eiIvPjwvc3ZnPg==" alt="Folder">
+                            <div>Videos</div>
+                        </div>
+                    </div>
+                </div>
+            `,
+            'folder': `
+                <div class="folder">
+                    <h3>My Documents</h3>
+                    <div class="files">
+                        <div class="file">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjZmZhYzI2IiBkPSJNNDQ4IDQ4SDE2QzcuMiA0OCAwIDU1LjIgMCA2NHYzODRjMCA4LjggNy4yIDE2IDE2IDE2aDQ4MGM4LjggMCAxNi03LjIgMTYtMTZWOTZjMC0xNy43LTE0LjMtMzItMzItMzJ6TTY0IDQxNlY5NmgzODR2MzIwSDY0eiIvPjxwYXRoIGZpbGw9IiNmZmEiIGQ9Ik0xMjggMTI4aDI1NnYzMkgxMjh6TTEyOCAyMjRoMTI4djMySDEyOHpNMTI4IDMyMGgxOTJ2MzJIMTI4eiIvPjwvc3ZnPg==" alt="Document">
+                            <div>Report.docx</div>
+                        </div>
+                        <div class="file">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjZmZhYzI2IiBkPSJNNDQ4IDQ4SDE2QzcuMiA0OCAwIDU1LjIgMCA2NHYzODRjMCA4LjggNy4yIDE2IDE2IDE2aDQ4MGM4LjggMCAxNi03LjIgMTYtMTZWOTZjMC0xNy43LTE0LjMtMzItMzItMzJ6TTY0IDQxNlY5NmgzODR2MzIwSDY0eiIvPjxwYXRoIGZpbGw9IiNmZmEiIGQ9Ik0xMjggMTI4aDI1NnYzMkgxMjh6TTEyOCAyMjRoMTI4djMySDEyOHpNMTI4IDMyMGgxOTJ2MzJIMTI4eiIvPjwvc3ZnPg==" alt="Document">
+                            <div>Presentation.pptx</div>
+                        </div>
+                        <div class="file">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjZmZhYzI2IiBkPSJNNDQ4IDQ4SDE2QzcuMiA0OCAwIDU1LjIgMCA2NHYzODRjMCA4LjggNy4yIDE2IDE2IDE2aDQ4MGM4LjggMCAxNi03LjIgMTYtMTZWOTZjMC0xNy43LTE0LjMtMzItMzItMzJ6TTY0IDQxNlY5NmgzODR2MzIwSDY0eiIvPjxwYXRoIGZpbGw9IiNmZmEiIGQ9Ik0xMjggMTI4aDI1NnYzMkgxMjh6TTEyOCAyMjRoMTI4djMySDEyOHpNMTI4IDMyMGgxOTJ2MzJIMTI4eiIvPjwvc3ZnPg==" alt="Document">
+                            <div>Spreadsheet.xlsx</div>
+                        </div>
+                    </div>
+                </div>
+            `,
+            'tic-tac-toe': `
+                <div class="tic-tac-toe">
+                    <div class="status" id="game-status">Turn: X</div>
+                    <div class="board" id="game-board">
+                        <div class="cell" data-index="0"></div>
+                        <div class="cell" data-index="1"></div>
+                        <div class="cell" data-index="2"></div>
+                        <div class="cell" data-index="3"></div>
+                        <div class="cell" data-index="4"></div>
+                        <div class="cell" data-index="5"></div>
+                        <div class="cell" data-index="6"></div>
+                        <div class="cell" data-index="7"></div>
+                        <div class="cell" data-index="8"></div>
+                    </div>
+                    <button class="reset" id="game-reset">New Game</button>
+                </div>
+            `,
+            'normal-window': `
+                <div class="normal-window">
+                    <h3>Normal Window</h3>
+                    <p>This is a normal window. You can:</p>
+                    <ul>
+                        <li>Move it around the desktop</li>
+                        <li>Resize it</li>
+                        <li>Minimize it to the taskbar</li>
+                        <li>Maximize it to full screen</li>
+                        <li>Close it</li>
+                    </ul>
+                    <p>Try all these actions!</p>
+                </div>
+            `
+        };
+
+        // Handlers for desktop icons
+        document.querySelectorAll('.icon').forEach(icon => {
+            icon.addEventListener('dblclick', () => {
+                const appType = icon.dataset.app;
+                const titles = {
+                    'text-editor': 'Text Editor',
+                    'file-explorer': 'File Explorer',
+                    'folder': 'Folder',
+                    'tic-tac-toe': 'Tic-Tac-Toe',
+                    'normal-window': 'Normal Window'
+                };
+                
+                windowManager.createWindow(appType, titles[appType], appContents[appType]);
+                
+                // Initialize Tic-Tac-Toe game if it's a game window
+                if (appType === 'tic-tac-toe') {
+                    setTimeout(initTicTacToe, 100);
+                }
+            });
+        });
+
+        // Initialize Tic-Tac-Toe game
+        function initTicTacToe() {
+            const board = document.getElementById('game-board');
+            const status = document.getElementById('game-status');
+            const resetButton = document.getElementById('game-reset');
+            
+            if (!board) return;
+            
+            let currentPlayer = 'X';
+            let gameBoard = ['', '', '', '', '', '', '', '', ''];
+            let gameActive = true;
+            
+            const winningConditions = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8], // horizontal
+                [0, 3, 6], [1, 4, 7], [2, 5, 8], // vertical
+                [0, 4, 8], [2, 4, 6]             // diagonal
+            ];
+            
+            function handleCellClick(e) {
+                const cell = e.target;
+                const index = parseInt(cell.getAttribute('data-index'));
+                
+                if (gameBoard[index] !== '' || !gameActive) {
+                    return;
+                }
+                
+                gameBoard[index] = currentPlayer;
+                cell.textContent = currentPlayer;
+                
+                if (checkWinner()) {
+                    status.textContent = `Winner: ${currentPlayer}`;
+                    gameActive = false;
+                    return;
+                }
+                
+                if (gameBoard.every(cell => cell !== '')) {
+                    status.textContent = 'Draw!';
+                    gameActive = false;
+                    return;
+                }
+                
+                currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+                status.textContent = `Turn: ${currentPlayer}`;
+            }
+            
+            function checkWinner() {
+                return winningConditions.some(condition => {
+                    return condition.every(index => {
+                        return gameBoard[index] === currentPlayer;
+                    });
+                });
+            }
+            
+            function resetGame() {
+                currentPlayer = 'X';
+                gameBoard = ['', '', '', '', '', '', '', '', ''];
+                gameActive = true;
+                status.textContent = `Turn: ${currentPlayer}`;
+                
+                document.querySelectorAll('.cell').forEach(cell => {
+                    cell.textContent = '';
+                });
+            }
+            
+            board.querySelectorAll('.cell').forEach(cell => {
+                cell.addEventListener('click', handleCellClick);
+            });
+            
+            resetButton.addEventListener('click', resetGame);
+        }
+
+        // Update clock
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('clock').textContent = timeString;
+        }
+        
+        setInterval(updateClock, 1000);
+        updateClock();
+    </script>
+</body>
+</html>
